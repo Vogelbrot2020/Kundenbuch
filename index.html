@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kundenbuch">
+<meta name="theme-color" content="#0E6B64">
+<meta name="color-scheme" content="light dark">
+<title>Kundenbuch</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: eine Spalte wie ein Notizbuch. Schmal: Tab-Leiste unten. Breit (Windows-PC): Leiste links, Eingaben als Dialog. */
+:root{
+  --bg:#F2F5F4; --surface:#FFFFFF; --surface2:#E7EDEB; --ink:#15211F; --muted:#586763; --line:#D5DDDA;
+  --accent:#0E6B64; --accent-ink:#FFFFFF; --accent-soft:#DCEEEB;
+  --warn:#B4540A; --warn-soft:#FBEBDD;
+  --font-body:'Inter','Segoe UI Variable','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+  --font-display:'Space Grotesk','Segoe UI Variable Display','Segoe UI',system-ui,sans-serif;
+  --r:12px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0E1514; --surface:#162120; --surface2:#1F2C2A; --ink:#E6EEEC; --muted:#8FA19D; --line:#2A3836;
+  --accent:#4DC2B6; --accent-ink:#06201D; --accent-soft:#163532; --warn:#F2A15A; --warn-soft:#3A2A1A;}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(88px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.app{max-width:640px;margin:0 auto}
+button{font-family:inherit}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0 10px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:21px;letter-spacing:-.01em}
+.meta{text-align:right}
+.date{color:var(--muted);font-size:13px}
+.save{font-size:12px;color:var(--muted)}
+.save.err{color:var(--warn);font-weight:600}
+h2{font-family:var(--font-display);font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:12px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:24px 0 8px}
+.sec.warn{color:var(--warn)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);min-width:0}
+.row:first-child{border-top:0}
+.row.link{cursor:pointer}
+.row.link:hover{background:var(--surface2)}
+.main{flex:1;min-width:0}
+.t{font-weight:600;overflow-wrap:anywhere}
+.s{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.late{color:var(--warn);font-weight:600}
+.check{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;border:2px solid var(--muted);background:transparent;padding:0;display:grid;place-items:center;color:transparent;cursor:pointer}
+.check:hover{border-color:var(--accent)}
+.check.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dt{flex:none;width:46px;text-align:center;background:var(--surface2);border-radius:8px;padding:5px 0 4px}
+.dt b{display:block;font:700 18px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.dt span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;font-weight:600;line-height:1.5;padding:0 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.btn{font:600 15px/1 var(--font-body);min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--warn)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent);padding:0 8px}
+.btn.small{min-height:36px;padding:0 12px;font-size:13px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.act{margin:14px 0 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+.sub{color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px 12px;padding:12px 14px;margin:0}
+.kv dt{color:var(--muted);font-size:13px;padding-top:1px}
+.kv dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.rep{margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rep .lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:8px 0 1px;letter-spacing:.04em;text-transform:uppercase}
+.empty{padding:30px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--font-display);font-size:18px;margin-bottom:6px}
+.empty .btnrow{justify-content:center;margin-top:16px}
+.note{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin:8px 0}
+.hint{color:var(--muted);font-size:13px}
+details.done{margin-top:8px}
+details.done summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
+pre.raw{white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0 0;overflow-wrap:anywhere}
+.search{display:flex;gap:8px;margin:12px 0 0}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--muted);font:500 11px var(--font-body);border-radius:8px;cursor:pointer;min-height:50px}
+.tab:hover{background:var(--surface2)}
+.tab[aria-current="page"]{color:var(--accent)}
+.tab svg{width:22px;height:22px}
+.overlay{position:fixed;inset:0;z-index:40;background:rgba(8,16,14,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:640px;max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:16px 16px 0 0;
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet-t{font-family:var(--font-display);font-size:20px;margin:0 0 14px}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;min-width:0}
+.f label{font-size:13px;font-weight:500;color:var(--muted)}
+input,textarea{font:16px/1.35 var(--font-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-width:0}
+textarea{resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:440px){.grid2{grid-template-columns:1fr}}
+.pair{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
+.chip{font:500 13px var(--font-body);padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;max-width:calc(100% - 32px);font-size:14px;display:flex;gap:12px;align-items:center}
+.toast button{background:none;border:0;color:var(--accent);font:600 14px var(--font-body);cursor:pointer;padding:0}
+.scanbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:12px}
+.scanbox img{display:block;max-width:100%;max-height:200px;margin:0 auto 12px;border-radius:8px;border:1px solid var(--line);object-fit:contain}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:26px 16px;text-align:center;color:var(--muted);margin-top:16px}
+.drop .btn{margin-top:12px}
+.spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .9s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.status{display:flex;gap:10px;align-items:center;justify-content:center;padding:6px 0 10px;color:var(--muted)}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font:700 24px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.dup{background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+@media (min-width:900px){
+  body{padding:18px 32px 40px 144px}
+  .app{max-width:760px}
+  .tabs{top:0;right:auto;bottom:0;width:112px;border-top:0;border-right:1px solid var(--line);padding:18px 10px}
+  .tabs .in{max-width:none;display:flex;flex-direction:column;gap:6px}
+  .tab{min-height:62px;font-size:12px}
+  .toast{bottom:24px}
+}
+@media (min-width:700px){
+  .overlay{align-items:center}
+  .sheet{border-radius:16px;max-height:88vh;padding:22px 24px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><div class="brand">Kundenbuch</div><div class="meta"><div class="date" id="today"></div><div class="save" id="savestate"></div></div></header>
+  <main id="view"></main>
+</div>
+<nav class="tabs" id="tabs" aria-label="Bereiche" hidden></nav>
+<div class="overlay" id="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" id="sheetbody"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s,el){return (el||document).querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var pad=function(n){return String(n).padStart(2,'0')};
+var isoOf=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var todayISO=function(){return isoOf(new Date())};
+var nowISO=function(){return new Date().toISOString()};
+var addDays=function(iso,n){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return isoOf(d)};
+var dayDiff=function(a,b){return Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/86400000)};
+var fmtDate=function(iso){if(!iso)return '';var d=new Date(iso+'T12:00:00');var same=d.getFullYear()===new Date().getFullYear();
+  var o={weekday:'short',day:'numeric',month:'short'};if(!same)o.year='numeric';return d.toLocaleDateString('de-DE',o)};
+var rel=function(iso){var n=dayDiff(iso,todayISO());
+  if(n===0)return 'heute';if(n===1)return 'morgen';if(n===-1)return 'gestern';
+  if(n>=60)return 'in '+Math.round(n/30)+' Monaten';if(n<=-60)return 'vor '+Math.round(-n/30)+' Monaten';
+  if(n>1)return 'in '+n+' Tagen';return 'vor '+(-n)+' Tagen'};
+var rid=function(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3)};
+var clip=function(s,n){s=String(s||'').trim();return s.length>n?s.slice(0,n).replace(/\s+\S*$/,'')+' …':s};
+var cname=function(c){return c.name||c.company||'Ohne Namen'};
+var csub=function(c){return [c.name&&c.company?c.company:'',c.role].filter(Boolean).join(' · ')};
+var byDue=function(a,b){return String(a.due).localeCompare(String(b.due))||String(a.createdAt).localeCompare(String(b.createdAt))};
+var byDateAsc=function(a,b){return (a.date+(a.time||'')).localeCompare(b.date+(b.time||''))};
+
+var IC={
+  heute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  kunden:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></svg>',
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/></svg>',
+  daten:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>',
+  check:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+};
+var TABS=[['heute','Heute'],['kunden','Kunden'],['scan','Scannen'],['daten','Daten']];
+
+var S={view:'heute',cid:null,q:'',stage:'boot',err:'',
+  customers:[],visits:[],reminders:[],cmap:{},byC:{},
+  scan:{phase:'idle',url:null,form:{},err:'',raw:'',ctl:0},onSubmit:null,undo:null,confirmFn:null};
+
+/* ---------- Speicher: Datei kundenbuch.json in OneDrive (Microsoft Graph) ---------- */
+var SCOPES=['Files.ReadWrite.AppFolder','User.Read'];
+var GRAPH='https://graph.microsoft.com/v1.0';
+var FILE='/me/drive/special/approot:/kundenbuch.json';
+var pca=null,account=null,etag=null,saving=false,dirty=false,saveTimer=null,tomb={};
+
+function clientId(){var v='';try{v=localStorage.getItem('kb_client')||''}catch(e){}return v}
+function redirectUri(){return location.origin+location.pathname.replace(/index\.html$/,'')}
+function setStatus(txt,err){var e=$('#savestate');e.textContent=txt;e.className='save'+(err?' err':'')}
+function reindex(){
+  S.cmap={};S.byC={};
+  S.customers.forEach(function(c){S.cmap[c.id]=c;S.byC[c.id]={visits:[],rems:[]}});
+  S.visits.forEach(function(x){if(S.byC[x.cid])S.byC[x.cid].visits.push(x)});
+  S.reminders.forEach(function(x){if(S.byC[x.cid])S.byC[x.cid].rems.push(x)});
+}
+var ts=function(x){return x.updatedAt||x.createdAt||''};
+function mergeList(local,remote){
+  var m={};local.forEach(function(x){m[x.id]=x});
+  remote.forEach(function(x){if(x&&x.id&&(!m[x.id]||ts(x)>ts(m[x.id])))m[x.id]=x});
+  return Object.keys(m).map(function(k){return m[k]}).filter(function(x){return !(tomb[x.id]&&tomb[x.id]>=ts(x))});
+}
+function merge(d){
+  d=d||{};var t=d.tomb||{};
+  Object.keys(t).forEach(function(k){if(!tomb[k]||tomb[k]<t[k])tomb[k]=t[k]});
+  S.customers=mergeList(S.customers,d.customers||[]);
+  S.visits=mergeList(S.visits,d.visits||[]);
+  S.reminders=mergeList(S.reminders,d.reminders||[]);
+  reindex();
+}
+function payload(){
+  var cut=new Date(Date.now()-120*864e5).toISOString();Object.keys(tomb).forEach(function(k){if(tomb[k]<cut)delete tomb[k]});
+  return JSON.stringify({app:'kundenbuch',version:2,savedAt:nowISO(),customers:S.customers,visits:S.visits,reminders:S.reminders,tomb:tomb},null,1);
+}
+function errMsg(e){
+  var c=e&&(e.code||e.status);
+  if(c===401||c===403)return 'Kein Zugriff auf OneDrive. Bitte abmelden und neu anmelden. Die App funktioniert nur mit privaten Microsoft-Konten, nicht mit Firmenkonten.';
+  if(e&&e.name==='SyntaxError')return 'Die Datei kundenbuch.json in OneDrive ist beschädigt. Es wurde nichts überschrieben. Im Versionsverlauf der Datei in OneDrive findest du eine ältere Fassung.';
+  if(e instanceof TypeError)return 'Keine Verbindung. Bitte Internet prüfen.';
+  return 'OneDrive hat nicht wie erwartet geantwortet (Code '+(c||'?')+'). Bitte noch mal versuchen.';
+}
+async function token(){
+  try{var r=await pca.acquireTokenSilent({scopes:SCOPES,account:account});return r.accessToken}
+  catch(e){
+    if(e&&/interaction_required|login_required|consent_required|no_tokens_found|invalid_grant/.test(String(e.errorCode||''))){pca.acquireTokenRedirect({scopes:SCOPES,account:account});throw {code:'redirect'}}
+    throw e;
+  }
+}
+async function gfetch(path,opt){
+  var t=await token();opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});
+  return fetch(GRAPH+path,opt);
+}
+async function remoteMeta(){
+  var r=await gfetch(FILE);
+  if(r.status===404)return null;
+  if(!r.ok)throw {code:r.status};
+  var j=await r.json();return {etag:j.eTag,size:j.size};
+}
+async function remoteData(){
+  var r=await gfetch(FILE+':/content');
+  if(r.status===404)return null;
+  if(!r.ok)throw {code:r.status};
+  return JSON.parse(await r.text());
+}
+async function load(){
+  S.stage='loading';render(false);
+  try{
+    var fo=await gfetch('/me/drive/special/approot');if(!fo.ok)throw {code:fo.status};
+    var m=await remoteMeta(),d=(m&&m.size>0)?await remoteData():null;
+    if(d)merge(d);
+    etag=m?m.etag:null;S.stage='ready';reindex();
+    setStatus('Verbunden: '+(account.username||''));
+    render(false);
+    if(!m)scheduleSave();
+  }catch(e){
+    if(e&&e.code==='redirect')return;
+    S.stage='loaderror';S.err=errMsg(e);render(false);
+  }
+}
+function scheduleSave(){dirty=true;setStatus('Speichert …');clearTimeout(saveTimer);saveTimer=setTimeout(flush,600)}
+async function flush(){
+  if(saving||!account||S.stage!=='ready')return;
+  saving=true;
+  try{
+    var tries=0;
+    while(dirty&&tries<4){
+      dirty=false;tries++;
+      var hd={'Content-Type':'application/json'};if(etag)hd['If-Match']=etag;
+      var r=await gfetch(FILE+':/content'+(etag?'':'?@microsoft.graph.conflictBehavior=fail'),{method:'PUT',headers:hd,body:payload()});
+      if(r.status===412||r.status===409){
+        var m=await remoteMeta(),d=await remoteData();
+        merge(d);etag=m?m.etag:null;dirty=true;render(true);continue;
+      }
+      if(!r.ok){dirty=true;throw {code:r.status}}
+      var j=await r.json();etag=j.eTag;
+    }
+    if(dirty){saveTimer=setTimeout(flush,3000)}
+    else setStatus('Gespeichert in OneDrive um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    if(e&&e.code==='redirect'){saving=false;return}
+    dirty=true;setStatus('Nicht gespeichert',true);toast(errMsg(e));
+    clearTimeout(saveTimer);saveTimer=setTimeout(flush,15000);
+  }finally{saving=false}
+}
+async function syncCheck(){
+  if(S.stage!=='ready'||saving||dirty||document.hidden)return;
+  try{
+    var m=await remoteMeta();
+    if(m&&m.etag!==etag){var d=await remoteData();merge(d);etag=m.etag;render(true);toast('Neuere Daten aus OneDrive geladen')}
+  }catch(e){}
+}
+function changed(){reindex();scheduleSave();render(true)}
+function listFor(t){return t==='customer'?S.customers:(t==='visit'?S.visits:S.reminders)}
+function put(id,data){var l=listFor(data.type),o=Object.assign({},data,{id:id,updatedAt:nowISO()}),i=l.findIndex(function(x){return x.id===id});if(i>-1)l[i]=o;else l.push(o);changed();return Promise.resolve(true)}
+function patch(id,obj){[S.customers,S.visits,S.reminders].forEach(function(l){var x=l.filter(function(y){return y.id===id})[0];if(x){Object.assign(x,obj);x.updatedAt=nowISO()}});changed();return Promise.resolve(true)}
+function del(id){[S.customers,S.visits,S.reminders].forEach(function(l){var i=l.findIndex(function(y){return y.id===id});if(i>-1)l.splice(i,1)});tomb[id]=nowISO();changed();return Promise.resolve(true)}
+function lastVisit(cid){var t=todayISO();var a=(S.byC[cid]||{visits:[]}).visits.filter(function(x){return x.date<=t}).sort(byDateAsc);return a[a.length-1]||null}
+function openRems(cid){return ((S.byC[cid]||{rems:[]}).rems).filter(function(r){return !r.done})}
+
+/* ---------- Anzeige ---------- */
+function toast(msg,undo){
+  var el=$('#toast');el.innerHTML=esc(msg)+(undo?'<button type="button" data-act="undo">Rückgängig</button>':'');
+  S.undo=undo||null;el.hidden=false;clearTimeout(toast.t);
+  toast.t=setTimeout(function(){el.hidden=true;S.undo=null},undo?6000:4200);
+}
+function renderTabs(){
+  var tb=$('#tabs');tb.hidden=S.stage!=='ready';
+  var cur=S.view==='kunde'?'kunden':S.view;
+  tb.innerHTML='<div class="in">'+TABS.map(function(t){
+    return '<button class="tab" data-go="'+t[0]+'"'+(cur===t[0]?' aria-current="page"':'')+'>'+IC[t[0]]+'<span>'+t[1]+'</span></button>';
+  }).join('')+'</div>';
+}
+function viewStage(){
+  var box=function(t,body,btns){return '<div class="list"><div class="empty"><b>'+t+'</b>'+body+(btns?'<div class="btnrow">'+btns+'</div>':'')+'</div></div>'};
+  var st=S.stage;
+  if(st==='boot'||st==='loading')return '<div class="empty"><div class="status"><span class="spin"></span>'+(st==='boot'?'Wird gestartet …':'Kundendaten werden aus OneDrive geladen …')+'</div></div>';
+  if(st==='nolib')return box('Anmeldung nicht verfügbar','Die Microsoft-Anmeldung konnte nicht geladen werden. Bitte Internetverbindung prüfen.','<button class="btn primary" data-act="retry">Noch mal versuchen</button>');
+  if(st==='nosetup')return '<div class="list"><div class="empty" style="text-align:left"><b>Einmalige Einrichtung</b>Trage die Anwendungs-ID deiner Microsoft-App ein. Wie du sie anlegst, steht in der Anleitung. Diese Adresse muss in der Microsoft-App als Umleitungs-URI stehen:'+
+    '<div class="t" style="overflow-wrap:anywhere;color:var(--ink);margin:8px 0 14px">'+esc(redirectUri())+'</div>'+
+    '<div class="f"><label for="cid">Anwendungs-(Client-)ID</label><input id="cid" placeholder="12345678-abcd-…" autocomplete="off" autocapitalize="none" spellcheck="false"></div>'+
+    '<div class="btnrow"><button class="btn primary" data-act="save-client">Speichern</button><button class="btn" data-act="copy" data-copy="'+esc(redirectUri())+'">Adresse kopieren</button></div></div></div>';
+  if(st==='login')return box('Mit Microsoft anmelden','Das Kundenbuch speichert alle Daten in deinem privaten OneDrive, in einem eigenen App-Ordner (Apps › Kundenbuch). Auf deine anderen Dateien hat die App keinen Zugriff. Beim ersten Mal fragt Microsoft nach deiner Zustimmung.','<button class="btn primary" data-act="login">Anmelden</button><button class="btn" data-act="reset-client">Andere App-ID</button>');
+  return box(st==='autherror'?'Anmeldung fehlgeschlagen':'Daten konnten nicht geladen werden',esc(S.err),'<button class="btn primary" data-act="retry">Noch mal versuchen</button><button class="btn" data-act="logout">Abmelden</button>');
+}
+function render(fromData){
+  renderTabs();
+  $('#today').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  if(S.stage!=='ready'){$('#view').innerHTML=viewStage();return}
+  if(S.view==='scan'){if(!fromData)renderScan();return}
+  var act=document.activeElement,keep=act&&act.id==='q'?act.selectionStart:null;
+  var h;
+  if(S.view==='kunden')h=viewKunden();
+  else if(S.view==='kunde')h=viewKunde();
+  else if(S.view==='daten')h=viewDaten();
+  else h=viewHeute();
+  $('#view').innerHTML=h;
+  if(keep!==null){var q=$('#q');if(q){q.focus();try{q.setSelectionRange(keep,keep)}catch(e){}}}
+}
+function dtBlock(iso){var d=new Date(iso+'T12:00:00');
+  return '<div class="dt" aria-hidden="true"><b>'+d.getDate()+'</b><span>'+esc(d.toLocaleDateString('de-DE',{month:'short'}).replace('.',''))+'</span></div>'}
+function remRow(r,withCust){
+  var c=S.cmap[r.cid];if(!c)return '';var late=!r.done&&r.due<todayISO();
+  var attr=withCust?'data-go="kunde-'+esc(c.id)+'"':'data-act="rem-edit" data-id="'+esc(r.id)+'"';
+  return '<div class="row link" '+attr+'><button class="check'+(r.done?' on':'')+'" data-act="rem-done" data-id="'+esc(r.id)+'" aria-label="'+(r.done?'Wieder öffnen':'Als erledigt markieren')+'">'+IC.check+'</button>'+
+    '<div class="main"><div class="t">'+esc(r.text)+'</div><div class="s">'+(withCust?esc(cname(c))+' · ':'')+'<span class="'+(late?'late':'')+'">'+esc(fmtDate(r.due))+', '+rel(r.due)+'</span></div></div></div>';
+}
+function emptyStart(){
+  return '<div class="list"><div class="empty"><b>Dein Kundenbuch ist leer</b>Lade ein Foto der ersten Visitenkarte hoch. Name, Firma, E-Mail und Telefon werden aus dem Bild gelesen und eingetragen.'+
+    '<div class="btnrow"><button class="btn primary" data-go="scan">Visitenkarte scannen</button><button class="btn" data-act="new-customer">Manuell anlegen</button></div></div></div>';
+}
+function viewHeute(){
+  if(!S.customers.length)return emptyStart();
+  var t=todayISO(),wk=addDays(t,7);
+  var open=S.reminders.filter(function(r){return !r.done&&S.cmap[r.cid]}).sort(byDue);
+  var G=[['Überfällig',open.filter(function(r){return r.due<t}),true],['Heute',open.filter(function(r){return r.due===t})],
+    ['Diese Woche',open.filter(function(r){return r.due>t&&r.due<=wk})],['Später',open.filter(function(r){return r.due>wk}).slice(0,10)]];
+  var termine=S.visits.filter(function(x){return x.date>=t&&S.cmap[x.cid]}).sort(byDateAsc).slice(0,6);
+  var missing=S.visits.filter(function(x){return x.date<t&&!String(x.report||'').trim()&&S.cmap[x.cid]}).sort(function(a,b){return byDateAsc(b,a)}).slice(0,8);
+  var h='',any=false;
+  G.forEach(function(g){if(!g[1].length)return;any=true;
+    h+='<div class="sec'+(g[2]?' warn':'')+'"><span>'+g[0]+'</span><span>'+g[1].length+'</span></div><div class="list">'+g[1].map(function(r){return remRow(r,true)}).join('')+'</div>'});
+  if(termine.length){any=true;
+    h+='<div class="sec"><span>Nächste Termine</span></div><div class="list">'+termine.map(function(x){var c=S.cmap[x.cid];
+      return '<div class="row link" data-go="kunde-'+esc(c.id)+'">'+dtBlock(x.date)+'<div class="main"><div class="t">'+esc(x.topic||'Besuch')+'</div><div class="s">'+esc(cname(c))+' · '+rel(x.date)+(x.time?', '+esc(x.time)+' Uhr':'')+'</div></div></div>'}).join('')+'</div>'}
+  if(missing.length){any=true;
+    h+='<div class="sec warn"><span>Bericht fehlt</span><span>'+missing.length+'</span></div><div class="list">'+missing.map(function(x){var c=S.cmap[x.cid];
+      return '<div class="row link" data-act="visit-edit" data-id="'+esc(x.id)+'">'+dtBlock(x.date)+'<div class="main"><div class="t">'+esc(x.topic||'Besuch')+'</div><div class="s">'+esc(cname(c))+' · '+rel(x.date)+'</div></div><span class="badge warn">schreiben</span></div>'}).join('')+'</div>'}
+  if(!any)h='<div class="list"><div class="empty"><b>Alles erledigt</b>Keine offenen Erinnerungen und keine anstehenden Termine.<div class="btnrow"><button class="btn" data-go="kunden">Zu den Kunden</button></div></div></div>';
+  return h;
+}
+function customerRows(){
+  var q=S.q.trim().toLowerCase();
+  var list=S.customers.filter(function(c){
+    if(!q)return true;
+    return [c.name,c.company,c.role,c.email,c.phone,c.mobile,c.address,c.met,c.supplier,c.notes].join(' ').toLowerCase().indexOf(q)>-1});
+  list.sort(function(a,b){return cname(a).localeCompare(cname(b),'de')});
+  if(!list.length)return '<div class="empty">'+(q?'Kein Kunde gefunden.':'Noch keine Kunden.')+'</div>';
+  return list.map(function(c){var lv=lastVisit(c.id),n=openRems(c.id).length;
+    return '<div class="row link" data-go="kunde-'+esc(c.id)+'"><div class="main"><div class="t">'+esc(cname(c))+'</div><div class="s">'+
+      esc([csub(c),lv?'zuletzt '+rel(lv.date):''].filter(Boolean).join(' · ')||'Noch kein Besuch')+'</div></div>'+
+      (n?'<span class="badge">'+n+' offen</span>':'')+'</div>'}).join('');
+}
+function viewKunden(){
+  return '<div class="btnrow" style="justify-content:space-between;align-items:center"><h2>Kunden</h2><button class="btn primary" data-act="new-customer">Neu</button></div>'+
+    '<div class="search"><input id="q" type="search" placeholder="Suchen: Name, Firma, Notizen …" value="'+esc(S.q)+'" autocomplete="off"></div>'+
+    '<div class="sec"><span>'+S.customers.length+' Kunden</span></div><div class="list" id="custlist">'+customerRows()+'</div>';
+}
+function linkFor(kind,val){
+  if(kind==='mail')return '<a href="mailto:'+esc(val)+'">'+esc(val)+'</a>';
+  if(kind==='tel')return '<a href="tel:'+esc(val.replace(/[^\d+]/g,''))+'">'+esc(val)+'</a>';
+  if(kind==='web'){var u=/^https?:\/\//i.test(val)?val:'https://'+val;return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(val)+'</a>'}
+  return esc(val);
+}
+function viewKunde(){
+  var c=S.cmap[S.cid];
+  if(!c)return '<button class="btn ghost" data-go="kunden">‹ Kunden</button><div class="empty"><b>Kunde nicht gefunden</b>Der Eintrag wurde gelöscht.</div>';
+  var t=todayISO(),ix=S.byC[c.id],id=esc(c.id);
+  var vs=ix.visits.slice().sort(function(a,b){return byDateAsc(b,a)});
+  var past=vs.filter(function(x){return x.date<=t}),upc=vs.filter(function(x){return x.date>t}).reverse();
+  var last=past[0],nxt=upc[0];
+  var open=ix.rems.filter(function(r){return !r.done}).sort(byDue);
+  var done=ix.rems.filter(function(r){return r.done}).sort(function(a,b){return String(b.doneAt||'').localeCompare(String(a.doneAt||''))});
+  var g=[];
+  if(last)g.push(['Letzter Besuch',fmtDate(last.date)+' ('+rel(last.date)+')'+(last.topic?' · '+last.topic:'')]);
+  if(last&&last.report)g.push(['Besprochen',clip(last.report,280)]);
+  if(last&&last.next)g.push(['Nächste Schritte',clip(last.next,220)]);
+  if(nxt)g.push(['Nächster Termin',fmtDate(nxt.date)+(nxt.time?', '+nxt.time+' Uhr':'')+(nxt.topic?' · '+nxt.topic:'')]);
+  if(open.length)g.push(['Offen',open.length+(open.length>1?' Erinnerungen':' Erinnerung')+', die nächste '+rel(open[0].due)+': '+open[0].text]);
+  if(c.supplier)g.push(['Weitere Bezugsquellen',c.supplier]);
+  if(c.met)g.push(['Kennengelernt',c.met]);
+  if(c.notes)g.push(['Notizen',c.notes]);
+  var glance=g.length?'<dl class="kv">'+g.map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('')+'</dl>'
+    :'<div class="row"><div class="s">Noch nichts erfasst. Lege den ersten Termin oder Bericht an.</div></div>';
+  var ct=[['E-Mail',c.email,'mail'],['Telefon',c.phone,'tel'],['Mobil',c.mobile,'tel'],['Adresse',c.address,'text'],['Website',c.website,'web']].filter(function(x){return x[1]});
+  var contact=ct.length?ct.map(function(x){
+    return '<div class="row"><div class="main"><div class="s">'+x[0]+'</div><div class="t" style="white-space:pre-line">'+linkFor(x[2],x[1])+'</div></div><button class="btn small" data-act="copy" data-copy="'+esc(x[1])+'">Kopieren</button></div>'}).join('')
+    :'<div class="row"><div class="s">Keine Kontaktdaten. Über „Bearbeiten“ ergänzen.</div></div>';
+  var rems=open.length?open.map(function(r){return remRow(r,false)}).join(''):'<div class="row"><div class="s">Keine offenen Erinnerungen.</div></div>';
+  var doneH=done.length?'<details class="done"><summary>Erledigt ('+done.length+')</summary><div class="list">'+done.map(function(r){return remRow(r,false)}).join('')+'</div></details>':'';
+  var visits=vs.length?vs.map(function(x){
+    var fut=x.date>t;
+    return '<div class="row link" data-act="visit-edit" data-id="'+esc(x.id)+'">'+dtBlock(x.date)+'<div class="main"><div class="t">'+esc(x.topic||'Besuch')+(fut?' <span class="badge">geplant</span>':'')+'</div>'+
+      '<div class="s">'+esc(fmtDate(x.date))+(x.time?', '+esc(x.time)+' Uhr':'')+' · '+rel(x.date)+'</div>'+
+      ((x.report||x.next)?'<div class="rep">'+(x.report?esc(x.report):'')+(x.next?'<span class="lbl">Nächste Schritte</span>'+esc(x.next):'')+'</div>':
+        (!fut?'<div class="s late" style="margin-top:4px">Bericht fehlt</div>':''))+'</div></div>'}).join('')
+    :'<div class="row"><div class="s">Noch kein Besuch erfasst.</div></div>';
+  return '<button class="btn ghost" data-go="kunden">‹ Kunden</button>'+
+    '<div><h2>'+esc(cname(c))+'</h2>'+(csub(c)?'<div class="sub">'+esc(csub(c))+'</div>':'')+'</div>'+
+    '<div class="btnrow act"><button class="btn primary" data-act="new-visit" data-cid="'+id+'">Termin / Bericht</button><button class="btn" data-act="new-rem" data-cid="'+id+'">Erinnerung</button><button class="btn" data-act="edit-customer" data-id="'+id+'">Bearbeiten</button></div>'+
+    '<div class="sec"><span>Auf einen Blick</span></div><div class="list">'+glance+'</div>'+
+    '<div class="sec"><span>Erinnerungen</span><span>'+open.length+'</span></div><div class="list">'+rems+'</div>'+doneH+
+    '<div class="sec"><span>Termine und Berichte</span><span>'+vs.length+'</span></div><div class="list">'+visits+'</div>'+
+    '<div class="sec"><span>Kontakt</span></div><div class="list">'+contact+'</div>';
+}
+function viewDaten(){
+  var openN=S.reminders.filter(function(r){return !r.done}).length;
+  return '<h2>Daten</h2>'+
+    '<div class="stat"><div><b>'+S.customers.length+'</b><span>Kunden</span></div><div><b>'+S.visits.length+'</b><span>Besuche</span></div><div><b>'+openN+'</b><span>Offene Erinnerungen</span></div></div>'+
+    '<div class="sec"><span>Speicherort</span></div><div class="list"><div class="row"><div class="main"><div class="t">OneDrive › Apps › Kundenbuch › kundenbuch.json</div>'+
+    '<div class="s">Angemeldet als '+esc(account?account.username:'')+'. Das Kundenbuch gleicht sich beim Öffnen und alle 60 Sekunden mit OneDrive ab. Frühere Fassungen der Datei findest du in OneDrive unter „Versionsverlauf“.</div></div></div>'+
+    '<div class="row"><div class="btnrow"><button class="btn small" data-act="reload">Jetzt abgleichen</button><button class="btn small" data-act="logout">Abmelden</button></div></div></div>'+
+    '<p class="hint">Du kannst auf Handy und PC abwechselnd oder gleichzeitig arbeiten. Änderungen werden zusammengeführt. Wird derselbe Eintrag an zwei Geräten gleichzeitig geändert, gilt die spätere Änderung. Fotos von Visitenkarten werden nicht gespeichert, nur die gelesenen Daten.</p>'+
+    '<div class="sec"><span>Exportieren</span></div><div class="list"><div class="row"><div class="main"><div class="t">Kundenliste</div><div class="s">CSV für Excel, mit letztem Termin</div></div><button class="btn small" data-act="export-customers">Laden</button></div>'+
+    '<div class="row"><div class="main"><div class="t">Alle Berichte</div><div class="s">CSV mit Terminen, Berichten und nächsten Schritten</div></div><button class="btn small" data-act="export-reports">Laden</button></div>'+
+    '<div class="row"><div class="main"><div class="t">Komplette Sicherung</div><div class="s">JSON mit allen Daten</div></div><button class="btn small" data-act="export-json">Laden</button></div></div>';
+}
+
+/* ---------- Visitenkarte: Texterkennung im Browser ---------- */
+var TITLE=/^(Dr\.?|Prof\.?|Dipl\.?-?[A-Za-z]*\.?|Mag\.?|M\.?\s?Sc\.?|B\.?\s?Sc\.?|MBA|Ing\.?)$/i;
+function parseCard(text){
+  var out={name:'',company:'',role:'',email:'',phone:'',mobile:'',address:'',website:''};
+  var lines=String(text||'').split(/\r?\n/).map(function(l){return l.replace(/[|•·■□]+/g,' ').replace(/\s+/g,' ').trim()}).filter(function(l){return l.length>1});
+  var used={};
+  var emRe=/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
+  lines.forEach(function(l,i){var m=l.match(emRe);if(m){if(!out.email)out.email=m[0].toLowerCase();used[i]=1}});
+  var webRe=/(?:https?:\/\/)?www\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/\S*)?/i,domRe=/\b[A-Za-z0-9-]{2,}(?:\.[A-Za-z0-9-]+)*\.(?:de|com|net|org|eu|at|ch|info|biz|io)\b/i;
+  lines.forEach(function(l,i){if(used[i]||l.indexOf('@')>-1||out.website)return;var m=l.match(webRe)||l.match(domRe);if(m){out.website=m[0].replace(/[.,;]+$/,'');used[i]=1}});
+  var numRe=/(\+?\(?\d[\d\s().\/-]{5,}\d)/g;
+  lines.forEach(function(l,i){
+    if(used[i])return;var m,found=false;numRe.lastIndex=0;
+    while((m=numRe.exec(l))){
+      var raw=m[1].trim(),digits=raw.replace(/\D/g,'');
+      if(digits.length<7||digits.length>15)continue;
+      found=true;
+      var ctx=l.slice(Math.max(0,m.index-12),m.index).toLowerCase();
+      if(/fax|\bf[:.]?\s*$/.test(ctx))continue;
+      var isMob=/mob|handy|cell|(^|\s)m[:.]?\s*$/.test(ctx)||/^(\+?49|0049|0)?\s?1[567]/.test(raw.replace(/[\s().\/-]/g,''));
+      if(isMob&&!out.mobile)out.mobile=raw;
+      else if(!out.phone)out.phone=raw;
+      else if(!out.mobile)out.mobile=raw;
+    }
+    if(found)used[i]=1;
+  });
+  var plz=/\b(?:D-)?\d{5}\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß.-]+/,street=/(str\.|straße|strasse|weg|platz|allee|gasse|ring|damm|ufer|hof|chaussee)\b|\s\d+[a-z]?\s*$/i;
+  for(var i=0;i<lines.length;i++){
+    if(used[i]||!plz.test(lines[i]))continue;
+    var parts=[];
+    if(i>0&&!used[i-1]&&street.test(lines[i-1])){parts.push(lines[i-1]);used[i-1]=1}
+    parts.push(lines[i]);used[i]=1;out.address=parts.join(', ');break;
+  }
+  var compRe=/\b(GmbH|mbH|AG|KG|UG|e\.?\s?K\.?|OHG|GbR|SE|Inc\.?|Ltd\.?|LLC|B\.V\.|S\.A\.)(\s|$|&|,)|&\s?Co/i;
+  var roleRe=/(Gesch(ä|ae)ftsf(ü|ue)hr|Inhaber|Leiter|Leitung|Manager|Vertrieb|Verkauf|Einkauf|Berater|Director|Head of|CEO|CTO|CFO|Sales|Account|Projekt|Au(ß|ss)endienst|Marketing|Assistent|Sachbearbeiter|Ingenieur|Technische|Prokurist|Partner|Vorstand|Disponent|Buchhaltung)/i;
+  for(var j=0;j<lines.length;j++){if(!used[j]&&compRe.test(lines[j])){out.company=lines[j];used[j]=1;break}}
+  for(var k=0;k<lines.length;k++){if(!used[k]&&roleRe.test(lines[k])&&lines[k].length<60){out.role=lines[k];used[k]=1;break}}
+  var cap=/^[A-ZÄÖÜ][A-Za-zÄÖÜäöüß'’-]+\.?$/;
+  for(var n=0;n<lines.length;n++){
+    if(used[n]||/\d/.test(lines[n]))continue;
+    var w=lines[n].split(' ').filter(Boolean),core=w.filter(function(x){return !TITLE.test(x)});
+    if(core.length>=2&&core.length<=4&&w.length<=6&&core.every(function(x){return cap.test(x)})){
+      out.name=lines[n];used[n]=1;
+      if(out.name===out.name.toUpperCase())out.name=out.name.toLowerCase().replace(/(^|\s|-)([a-zäöü])/g,function(_,a,b){return a+b.toUpperCase()});
+      break;
+    }
+  }
+  if(!out.company){for(var p=0;p<lines.length;p++){if(!used[p]&&!/\d/.test(lines[p])&&lines[p].length>2){out.company=lines[p];used[p]=1;break}}}
+  Object.keys(out).forEach(function(key){out[key]=String(out[key]).trim()});
+  return out;
+}
+var tessP=null,worker=null;
+function loadTess(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(tessP)return tessP;
+  tessP=new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    s.onload=function(){res(window.Tesseract)};s.onerror=function(){tessP=null;rej(new Error('offline'))};document.head.appendChild(s)});
+  return tessP;
+}
+function ocrStat(t){var e=$('#ocrstat');if(e)e.textContent=t}
+async function runOcr(blob){
+  var T=await loadTess();
+  if(!worker){
+    ocrStat('Texterkennung wird eingerichtet (beim ersten Mal etwas länger) …');
+    worker=await T.createWorker('deu+eng',1,{logger:function(m){
+      if(m.status==='recognizing text')ocrStat('Text wird erkannt … '+Math.round((m.progress||0)*100)+' %');
+      else if(/loading|initializ/.test(m.status||''))ocrStat('Texterkennung wird eingerichtet …')}});
+  }
+  var r=await worker.recognize(blob);
+  return r.data.text||'';
+}
+function resetScan(){if(S.scan.url)try{URL.revokeObjectURL(S.scan.url)}catch(e){}S.scan={phase:'idle',url:null,form:{},err:'',raw:'',ctl:(S.scan.ctl||0)+1}}
+function prepImage(file){
+  return new Promise(function(res){
+    var u=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){
+      try{
+        var longest=Math.max(img.naturalWidth,img.naturalHeight),sc=Math.min(2,Math.max(0.5,2000/longest));
+        var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.naturalWidth*sc));cv.height=Math.max(1,Math.round(img.naturalHeight*sc));
+        var cx=cv.getContext('2d');cx.filter='grayscale(1) contrast(1.25)';cx.drawImage(img,0,0,cv.width,cv.height);
+        cv.toBlob(function(b){res({blob:b||file,url:u})},'image/png');
+      }catch(e){res({blob:file,url:u})}
+    };
+    img.onerror=function(){res({blob:file,url:u})};
+    img.src=u;
+  });
+}
+async function startScan(file){
+  if(!file||!/^image\//.test(file.type)){toast('Bitte eine Bilddatei wählen (JPG oder PNG).');return}
+  resetScan();var token=S.scan.ctl;S.scan.phase='reading';renderScan();
+  var prep=await prepImage(file);
+  if(token!==S.scan.ctl)return;
+  S.scan.url=prep.url;renderScan();
+  try{
+    var text=await runOcr(prep.blob);
+    if(token!==S.scan.ctl)return;
+    S.scan.raw=text;var f=parseCard(text);f.met='';f.notes='';S.scan.form=f;S.scan.phase='review';
+  }catch(e){
+    if(token!==S.scan.ctl)return;
+    S.scan.phase='error';S.scan.err=(e&&e.message==='offline')?'Die Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen. Du kannst Kunden auch manuell anlegen.':'Auf dem Bild konnte kein Text gelesen werden. Besser: gerade fotografieren, gutes Licht, Karte füllt das Bild.';
+  }
+  renderScan();
+}
+function findDup(f){
+  var em=(f.email||'').toLowerCase(),nm=(f.name||'').toLowerCase(),co=(f.company||'').toLowerCase();
+  return S.customers.filter(function(c){
+    return (em&&(c.email||'').toLowerCase()===em)||(nm&&(c.name||'').toLowerCase()===nm&&(c.company||'').toLowerCase()===co);
+  })[0]||null;
+}
+function renderScan(){
+  if(S.view!=='scan'||S.stage!=='ready')return;
+  var sc=S.scan,h='<h2>Visitenkarte scannen</h2>';
+  var prev=sc.url?'<img src="'+esc(sc.url)+'" alt="Bild der Visitenkarte">':'';
+  if(sc.phase==='idle'){
+    h+='<p class="hint">Lade ein Foto der Karte hoch. Der Text wird auf diesem Gerät gelesen und in ein Formular eingetragen, das du vor dem Speichern prüfst.</p>'+
+      '<div class="drop">Foto aufnehmen oder Bild hierher ziehen. Am PC geht auch Strg+V.<br><input class="cardfile" id="cardcam" type="file" accept="image/*" capture="environment" hidden><input class="cardfile" id="cardlib" type="file" accept="image/*" hidden><div class="btnrow" style="justify-content:center;margin-top:12px"><label class="btn primary" for="cardcam">Foto aufnehmen</label><label class="btn" for="cardlib">Bild auswählen</label></div></div>'+
+      '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="new-customer">Ohne Karte anlegen</button></div>';
+  }else if(sc.phase==='reading'){
+    h+='<div class="scanbox">'+prev+'<div class="status"><span class="spin"></span><span id="ocrstat">Bild wird vorbereitet …</span></div><div class="btnrow" style="justify-content:center"><button class="btn" data-act="scan-discard">Abbrechen</button></div></div>';
+  }else if(sc.phase==='error'){
+    h+='<div class="scanbox">'+prev+'<div class="note">'+esc(sc.err)+'</div><div class="btnrow"><button class="btn primary" data-act="scan-discard">Noch mal versuchen</button><button class="btn" data-act="new-customer">Manuell anlegen</button></div></div>';
+  }else{
+    var f=sc.form,dup=findDup(f);
+    h+='<div class="scanbox">'+prev+'<p class="hint" style="margin-top:0">Bitte kurz prüfen. Bei Namen, Zahlen und Zuordnung (Telefon oder Mobil) kommt es zu Fehlern.</p>'+
+      (dup?'<div class="dup">Diesen Kunden gibt es schon: <b>'+esc(cname(dup))+'</b>. <a href="#kunde-'+esc(dup.id)+'" data-act="scan-discard">Bestehenden öffnen</a></div>':'')+
+      '<div class="f"><label for="sc_name">Name</label><input id="sc_name" data-scanfield="name" value="'+esc(f.name)+'" autocomplete="off"></div>'+
+      '<div class="grid2"><div class="f"><label for="sc_company">Firma</label><input id="sc_company" data-scanfield="company" value="'+esc(f.company)+'" autocomplete="off"></div>'+
+      '<div class="f"><label for="sc_role">Position</label><input id="sc_role" data-scanfield="role" value="'+esc(f.role)+'" autocomplete="off"></div></div>'+
+      '<div class="f"><label for="sc_email">E-Mail</label><input id="sc_email" type="email" data-scanfield="email" value="'+esc(f.email)+'" autocomplete="off"></div>'+
+      '<div class="grid2"><div class="f"><label for="sc_phone">Telefon</label><input id="sc_phone" type="tel" data-scanfield="phone" value="'+esc(f.phone)+'" autocomplete="off"></div>'+
+      '<div class="f"><label for="sc_mobile">Mobil</label><input id="sc_mobile" type="tel" data-scanfield="mobile" value="'+esc(f.mobile)+'" autocomplete="off"></div></div>'+
+      '<div class="f"><label for="sc_address">Adresse</label><input id="sc_address" data-scanfield="address" value="'+esc(f.address)+'" autocomplete="off"></div>'+
+      '<div class="f"><label for="sc_website">Website</label><input id="sc_website" data-scanfield="website" value="'+esc(f.website)+'" autocomplete="off"></div>'+
+      '<div class="f"><label for="sc_met">Kennengelernt bei</label><input id="sc_met" data-scanfield="met" value="'+esc(f.met)+'" placeholder="z. B. Messe Hannover 2026" autocomplete="off"></div>'+
+      '<div class="f"><label for="sc_notes">Notiz</label><textarea id="sc_notes" rows="3" data-scanfield="notes" placeholder="Was war dir im Gespräch wichtig?">'+esc(f.notes)+'</textarea></div>'+
+      (sc.raw?'<details class="done"><summary>Erkannter Rohtext</summary><pre class="raw">'+esc(sc.raw)+'</pre></details>':'')+
+      '<div class="btnrow" style="margin-top:10px"><button class="btn primary" data-act="scan-save">Kunde speichern</button><button class="btn" data-act="scan-discard">Verwerfen</button></div></div>';
+  }
+  $('#view').innerHTML=h;
+}
+async function saveScan(){
+  var f=S.scan.form;
+  if(!f.name&&!f.company){toast('Bitte Name oder Firma eintragen.');return}
+  var id='c-'+rid(),n=nowISO();
+  var d={type:'customer',name:f.name||'',company:f.company||'',role:f.role||'',email:f.email||'',phone:f.phone||'',mobile:f.mobile||'',address:f.address||'',website:f.website||'',met:f.met||'',supplier:'',notes:f.notes||'',createdAt:n,updatedAt:n};
+  await put(id,d);resetScan();toast('Kunde gespeichert');location.hash='kunde-'+id;
+}
+
+/* ---------- Sheets ---------- */
+function openSheet(title,body,onSubmit){
+  $('#sheetbody').innerHTML='<h3 class="sheet-t" id="sheet-title">'+esc(title)+'</h3>'+body;
+  S.onSubmit=onSubmit||null;$('#overlay').hidden=false;$('#sheetbody').scrollTop=0;
+}
+function closeSheet(){$('#overlay').hidden=true;$('#sheetbody').innerHTML='';S.onSubmit=null;S.confirmFn=null}
+function fld(id,label,val,o){o=o||{};
+  var common=' id="'+id+'" autocomplete="off"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
+  var inner=o.ta?'<textarea'+common+' rows="'+(o.rows||3)+'">'+esc(val||'')+'</textarea>'
+    :'<input'+common+' type="'+(o.type||'text')+'"'+(o.im?' inputmode="'+o.im+'" autocapitalize="none"':'')+' value="'+esc(val||'')+'">';
+  return '<div class="f"><label for="'+id+'">'+label+'</label>'+inner+'</div>';
+}
+function v(id){var e=$('#'+id);return e?String(e.value||'').trim():''}
+function dayChips(target){
+  return '<div class="chips">'+[[1,'Morgen'],[7,'In 1 Woche'],[14,'In 2 Wochen'],[30,'In 1 Monat'],[90,'In 3 Monaten']].map(function(x){
+    return '<button type="button" class="chip" data-add="'+x[0]+'" data-target="'+target+'">'+x[1]+'</button>'}).join('')+'</div>';
+}
+function askConfirm(title,text,label,fn){
+  S.confirmFn=fn;
+  openSheet(title,'<p>'+esc(text)+'</p><div class="btnrow"><button class="btn danger" type="button" data-act="confirm-yes">'+esc(label)+'</button><button class="btn" type="button" data-act="close">Abbrechen</button></div>');
+}
+function customerSheet(c){
+  var x=c||{};
+  openSheet(c?'Kunde bearbeiten':'Neuer Kunde','<form id="sf" novalidate>'+
+    fld('f_name','Name',x.name,{ph:'Vor- und Nachname'})+
+    '<div class="grid2">'+fld('f_company','Firma',x.company)+fld('f_role','Position',x.role)+'</div>'+
+    '<div class="grid2">'+fld('f_email','E-Mail',x.email,{type:'email',im:'email'})+fld('f_phone','Telefon',x.phone,{type:'tel'})+'</div>'+
+    fld('f_mobile','Mobil',x.mobile,{type:'tel'})+
+    fld('f_address','Adresse',x.address,{ta:1,rows:2})+
+    fld('f_web','Website',x.website,{im:'url'})+
+    fld('f_met','Kennengelernt bei',x.met,{ph:'z. B. Messe Hannover 2026'})+
+    fld('f_supplier','Bezieht Material auch bei',x.supplier,{ta:1,rows:2,ph:'Wettbewerber, Großhändler, Online-Shop …'})+
+    fld('f_notes','Notizen',x.notes,{ta:1,rows:4,ph:'Ansprechpartner, Vorlieben, Besonderheiten …'})+
+    '<div class="btnrow"><button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>'+
+    (c?'<button class="btn danger" type="button" data-act="cust-del" data-id="'+esc(c.id)+'">Löschen</button>':'')+'</div></form>',
+  async function(){
+    var d={type:'customer',name:v('f_name'),company:v('f_company'),role:v('f_role'),email:v('f_email'),phone:v('f_phone'),mobile:v('f_mobile'),
+      address:v('f_address'),website:v('f_web'),met:v('f_met'),supplier:v('f_supplier'),notes:v('f_notes'),createdAt:x.createdAt||nowISO(),updatedAt:nowISO()};
+    if(!d.name&&!d.company){toast('Bitte Name oder Firma eintragen.');return}
+    var id=c?c.id:'c-'+rid();
+    await put(id,d);closeSheet();toast(c?'Gespeichert':'Kunde angelegt');if(!c)location.hash='kunde-'+id;
+  });
+}
+function visitSheet(cid,vi){
+  var x=vi||{},isNew=!vi;
+  openSheet(isNew?'Termin oder Bericht':'Termin bearbeiten','<form id="sf" novalidate>'+
+    '<div class="pair"><div class="f"><label for="f_date">Datum</label><input id="f_date" type="date" value="'+esc(x.date||todayISO())+'"></div>'+
+    '<div class="f"><label for="f_time">Uhrzeit</label><input id="f_time" type="time" value="'+esc(x.time||'')+'"></div></div>'+
+    fld('f_topic','Anlass',x.topic,{ph:'z. B. Schulung, Angebot, Messe'})+
+    fld('f_report','Bericht: Was wurde besprochen?',x.report,{ta:1,rows:6,ph:'Gesprächsnotizen. Tipp: Diktieren geht mit Windows-Taste + H oder dem Mikrofon der Handy-Tastatur.'})+
+    fld('f_next','Vereinbart und nächste Schritte',x.next,{ta:1,rows:3})+
+    (isNew?'<div class="f"><label for="f_remind">Erinnerung setzen am (optional)</label><input id="f_remind" type="date"></div>'+dayChips('f_remind'):'')+
+    '<div class="btnrow"><button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>'+
+    (isNew?'':'<button class="btn danger" type="button" data-act="visit-del" data-id="'+esc(x.id)+'">Löschen</button>')+'</div></form>',
+  async function(){
+    var d={type:'visit',cid:cid,date:v('f_date'),time:v('f_time'),topic:v('f_topic'),report:v('f_report'),next:v('f_next'),createdAt:x.createdAt||nowISO(),updatedAt:nowISO()};
+    if(!d.date){toast('Bitte ein Datum wählen.');return}
+    await put(isNew?'v-'+rid():x.id,d);
+    if(isNew&&v('f_remind')){
+      var txt=(d.next.split('\n')[0]||'').trim()||('Nachfassen'+(d.topic?': '+d.topic:''));
+      await put('r-'+rid(),{type:'reminder',cid:cid,due:v('f_remind'),text:txt,done:false,createdAt:nowISO()});
+    }
+    closeSheet();toast(isNew?'Gespeichert':'Aktualisiert');
+  });
+}
+function reminderSheet(cid,r){
+  var x=r||{},sug=['Schulung vereinbaren','Messe-Tickets senden','Nachfassen','Angebot nachhaken','Muster schicken'];
+  openSheet(r?'Erinnerung bearbeiten':'Neue Erinnerung','<form id="sf" novalidate>'+
+    fld('f_text','Woran erinnern?',x.text,{ph:'z. B. Messe-Tickets senden'})+
+    '<div class="chips">'+sug.map(function(s){return '<button type="button" class="chip" data-fill="f_text" data-v="'+esc(s)+'">'+esc(s)+'</button>'}).join('')+'</div>'+
+    '<div class="f"><label for="f_due">Wann?</label><input id="f_due" type="date" value="'+esc(x.due||addDays(todayISO(),7))+'"></div>'+dayChips('f_due')+
+    '<div class="btnrow"><button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>'+
+    (r?'<button class="btn danger" type="button" data-act="rem-del" data-id="'+esc(r.id)+'">Löschen</button>':'')+'</div></form>',
+  async function(){
+    var text=v('f_text'),due=v('f_due');
+    if(!text){toast('Bitte eintragen, woran erinnert werden soll.');return}
+    if(!due){toast('Bitte ein Datum wählen.');return}
+    var d={type:'reminder',cid:cid,due:due,text:text,done:!!x.done,createdAt:x.createdAt||nowISO()};
+    if(x.doneAt)d.doneAt=x.doneAt;
+    await put(r?r.id:'r-'+rid(),d);closeSheet();toast('Erinnerung gespeichert');
+  });
+}
+
+/* ---------- Export ---------- */
+function csv(rows){
+  return '﻿'+rows.map(function(r){return r.map(function(x){
+    var s=String(x==null?'':x);if(/^[=@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');
+}
+function saveFile(name,text,type){
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+  toast('Datei „'+name+'“ heruntergeladen');
+}
+function exportJson(){saveFile('kundenbuch-sicherung-'+todayISO()+'.json',payload(),'application/json')}
+function exportCustomers(){
+  var rows=[['Name','Firma','Position','E-Mail','Telefon','Mobil','Adresse','Website','Kennengelernt bei','Weitere Bezugsquellen','Notizen','Letzter Termin','Offene Erinnerungen']];
+  S.customers.slice().sort(function(a,b){return cname(a).localeCompare(cname(b),'de')}).forEach(function(c){var lv=lastVisit(c.id);
+    rows.push([c.name,c.company,c.role,c.email,c.phone,c.mobile,c.address,c.website,c.met,c.supplier,c.notes,lv?lv.date:'',openRems(c.id).length])});
+  saveFile('kundenliste-'+todayISO()+'.csv',csv(rows));
+}
+function exportReports(){
+  var rows=[['Kunde','Firma','Datum','Uhrzeit','Anlass','Bericht','Nächste Schritte']];
+  S.visits.filter(function(x){return S.cmap[x.cid]}).sort(function(a,b){return byDateAsc(b,a)}).forEach(function(x){var c=S.cmap[x.cid];
+    rows.push([c.name||'',c.company||'',x.date,x.time||'',x.topic||'',x.report||'',x.next||''])});
+  saveFile('berichte-'+todayISO()+'.csv',csv(rows));
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);toast('Kopiert')}
+  catch(e){
+    var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy')}catch(e2){}ta.remove();toast(ok?'Kopiert':'Kopieren nicht möglich. Bitte Text markieren.');
+  }
+}
+
+/* ---------- Ereignisse ---------- */
+function route(){
+  var h=(location.hash||'').slice(1);
+  if(h.indexOf('kunde-')===0){S.view='kunde';S.cid=h.slice(6)}
+  else if(h==='kunden'||h==='scan'||h==='daten'||h==='heute')S.view=h;
+  else S.view='heute';
+  window.scrollTo(0,0);render(false);
+}
+document.addEventListener('click',async function(e){
+  var chip=e.target.closest('[data-fill],[data-add]');
+  if(chip){
+    if(chip.dataset.fill){var t=$('#'+chip.dataset.fill);if(t)t.value=chip.dataset.v}
+    else{var d=$('#'+chip.dataset.target);if(d)d.value=addDays(todayISO(),Number(chip.dataset.add))}
+    return;
+  }
+  var a=e.target.closest('[data-act]');
+  if(a){
+    var act=a.dataset.act,id=a.dataset.id;
+    if(act==='scan-discard'&&a.tagName==='A'){resetScan();return}
+    e.preventDefault();
+    if(act==='close')closeSheet();
+    else if(act==='undo'){var u=S.undo;$('#toast').hidden=true;S.undo=null;if(u)u()}
+    else if(act==='login')pca.loginRedirect({scopes:SCOPES});
+    else if(act==='logout')pca.logoutRedirect({account:account});
+    else if(act==='retry')location.reload();
+    else if(act==='save-client'){var cv=v('cid');
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cv)){toast('Das ist keine gültige Anwendungs-ID. Sie sieht so aus: 12345678-abcd-1234-abcd-1234567890ab');return}
+      try{localStorage.setItem('kb_client',cv)}catch(ex){toast('Der Browser erlaubt kein Speichern der ID.');return}
+      location.reload()}
+    else if(act==='reset-client'){try{localStorage.removeItem('kb_client')}catch(ex){}location.reload()}
+    else if(act==='reload'){if(dirty||saving)toast('Es wird gerade gespeichert.');else{etag=null;await syncCheck();toast('Abgleich abgeschlossen')}}
+    else if(act==='export-json')exportJson();
+    else if(act==='new-customer'){customerSheet()}
+    else if(act==='edit-customer'){if(S.cmap[id])customerSheet(S.cmap[id])}
+    else if(act==='cust-del'){var c=S.cmap[id];if(c)askConfirm('Kunde löschen?',cname(c)+' wird mit allen Terminen, Berichten und Erinnerungen gelöscht. Das lässt sich nicht rückgängig machen.','Endgültig löschen',async function(){
+      var ix=S.byC[id]||{visits:[],rems:[]};
+      ix.visits.slice().forEach(function(x){del(x.id)});ix.rems.slice().forEach(function(x){del(x.id)});
+      await del(id);closeSheet();toast('Kunde gelöscht');location.hash='kunden'})}
+    else if(act==='new-visit')visitSheet(a.dataset.cid);
+    else if(act==='visit-edit'){var vi=S.visits.filter(function(x){return x.id===id})[0];if(vi)visitSheet(vi.cid,vi)}
+    else if(act==='visit-del'){askConfirm('Eintrag löschen?','Dieser Termin samt Bericht wird gelöscht.','Löschen',async function(){await del(id);closeSheet();toast('Gelöscht')})}
+    else if(act==='new-rem')reminderSheet(a.dataset.cid);
+    else if(act==='rem-edit'){var r=S.reminders.filter(function(x){return x.id===id})[0];if(r)reminderSheet(r.cid,r)}
+    else if(act==='rem-del'){askConfirm('Erinnerung löschen?','Diese Erinnerung wird gelöscht.','Löschen',async function(){await del(id);closeSheet();toast('Gelöscht')})}
+    else if(act==='rem-done'){
+      var rr=S.reminders.filter(function(x){return x.id===id})[0];if(!rr)return;
+      var nowDone=!rr.done;
+      await patch(id,{done:nowDone,doneAt:nowDone?nowISO():null});
+      toast(nowDone?'Erledigt':'Wieder geöffnet',function(){patch(id,{done:!nowDone,doneAt:!nowDone?nowISO():null})});
+    }
+    else if(act==='copy')copyText(a.dataset.copy);
+    else if(act==='confirm-yes'){var fn=S.confirmFn;if(fn)await fn()}
+    else if(act==='scan-discard'){resetScan();renderScan()}
+    else if(act==='scan-save')saveScan();
+    else if(act==='export-customers')exportCustomers();
+    else if(act==='export-reports')exportReports();
+    return;
+  }
+  if(e.target===$('#overlay')){closeSheet();return}
+  var g=e.target.closest('[data-go]');
+  if(g){var to=g.dataset.go;if(location.hash==='#'+to)route();else location.hash=to}
+});
+document.addEventListener('change',function(e){
+  if(e.target.classList&&e.target.classList.contains('cardfile')){var f=e.target.files&&e.target.files[0];e.target.value='';if(f)startScan(f)}
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.id==='q'){S.q=t.value;var l=$('#custlist');if(l)l.innerHTML=customerRows();return}
+  if(t.dataset&&t.dataset.scanfield)S.scan.form[t.dataset.scanfield]=t.value.trim();
+});
+document.addEventListener('dragover',function(e){e.preventDefault()});
+document.addEventListener('drop',function(e){
+  e.preventDefault();
+  if(S.view==='scan'&&S.stage==='ready'&&S.scan.phase==='idle'){var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)startScan(f)}
+});
+document.addEventListener('paste',function(e){
+  if(S.view!=='scan'||S.stage!=='ready'||S.scan.phase!=='idle'||!$('#overlay').hidden)return;
+  var items=e.clipboardData?[].slice.call(e.clipboardData.items):[];
+  var it=items.filter(function(i){return i.type.indexOf('image/')===0})[0];
+  if(it){var f=it.getAsFile();if(f)startScan(f)}
+});
+document.addEventListener('submit',function(e){e.preventDefault();if(S.onSubmit)S.onSubmit()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#overlay').hidden)closeSheet()});
+window.addEventListener('hashchange',route);
+window.addEventListener('focus',syncCheck);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncCheck()});
+window.addEventListener('beforeunload',function(e){if(dirty||saving){e.preventDefault();e.returnValue=''}});
+
+/* ---------- Start ---------- */
+async function init(){
+  route();
+  var cid=clientId();
+  if(!cid){S.stage='nosetup';render(false);return}
+  if(!window.msal||!window.msal.PublicClientApplication){S.stage='nolib';render(false);return}
+  try{
+    pca=new window.msal.PublicClientApplication({auth:{clientId:cid,authority:'https://login.microsoftonline.com/consumers',redirectUri:redirectUri(),postLogoutRedirectUri:redirectUri(),navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
+    if(pca.initialize)await pca.initialize();
+    var res=await pca.handleRedirectPromise();
+    if(res&&res.account)account=res.account;
+    else{var all=pca.getAllAccounts();if(all.length)account=all[0]}
+  }catch(e){
+    S.stage='autherror';S.err=(e&&e.errorMessage)?String(e.errorMessage).split('\n')[0]:'Unbekannter Fehler bei der Anmeldung.';render(false);return;
+  }
+  if(!account){S.stage='login';render(false);return}
+  await load();
+  setInterval(syncCheck,60000);
+}
+init();
+})();
+</script>
+</body>
+</html>
